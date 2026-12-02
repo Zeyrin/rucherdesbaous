@@ -5,6 +5,9 @@ import { esc, today, addDays, daysBetween, fmtDate, byDateDesc, byDateAsc, num, 
 // Listes de choix
 // =====================================================================
 const MIELS = ['Toutes fleurs', 'Printemps', 'Été', 'Montagne', 'Garrigue', 'Thym', 'Romarin', 'Lavande', 'Châtaignier', 'Acacia', 'Tilleul', 'Bruyère', 'Miellat', 'Autre'];
+const PRODUITS = ['Miel', 'Pollen', 'Propolis', 'Cire', 'Gelée royale', 'Pain d’abeille'];
+const PROFIL_ID = '00000000-0000-4000-8000-000000000001';
+const profil = () => S.get(PROFIL_ID) || {};
 const FORMATS = [['250', '250 g'], ['500', '500 g'], ['1000', '1 kg']];
 const ACTIVE = (r) => !['morte', 'vendue'].includes(r.statut);
 
@@ -81,9 +84,11 @@ const F = {
   recolte: () => [
     { k: 'date', label: 'Date', type: 'date', required: true },
     { k: 'rucher_id', label: 'Rucher', type: 'select', options: rucherOpts(), required: true },
+    { k: 'produit', label: 'Produit', type: 'chips', options: PRODUITS.map(p => [p, p]) },
+    { k: 'miel', label: 'Type de miel', type: 'select', options: MIELS.map(m => [m, m]) },
     { k: 'nb_hausses', label: 'Nombre de hausses', type: 'number', step: '1' },
-    { k: 'poids_kg', label: 'Poids estimé (kg)', type: 'number', step: '0.1' },
-    { k: 'miel', label: 'Miel', type: 'select', options: MIELS.map(m => [m, m]) },
+    { k: 'poids_kg', label: 'Quantité récoltée (kg)', type: 'number', step: '0.01' },
+    { k: 'contenant', label: 'Conditionnement utilisé', placeholder: 'hausses, seaux, fût, trappe à pollen…' },
     { k: 'lot_id', label: 'Lot d’extraction', type: 'select', options: lotOpts(), help: 'Peut être renseigné plus tard, depuis le lot' },
     { k: 'notes', label: 'Notes', type: 'textarea' },
   ],
@@ -91,16 +96,19 @@ const F = {
     const recs = S.all('recolte').filter(r => !r.lot_id || r.lot_id === lotId).sort(byDateDesc);
     return [
       { k: 'numero', label: 'N° de lot', required: true },
-      { k: 'miel', label: 'Miel', type: 'select', options: MIELS.map(m => [m, m]) },
+      { k: 'produit', label: 'Produit', type: 'chips', options: PRODUITS.map(p => [p, p]) },
+      { k: 'miel', label: 'Type de miel', type: 'select', options: MIELS.map(m => [m, m]) },
       { k: 'date_extraction', label: 'Extraction', type: 'date', required: true },
-      { k: 'recoltes', label: 'Récoltes extraites dans ce lot', type: 'multi', options: recs.map(r => [r.id, `${fmtDate(r.date)} ${nomRucher(r.rucher_id)} (${r.nb_hausses || '?'} h.)`]) },
+      { k: 'recoltes', label: 'Récoltes extraites dans ce lot', type: 'multi', options: recs.map(r => [r.id, `${fmtDate(r.date)} ${nomRucher(r.rucher_id)} — ${r.produit && r.produit !== 'Miel' ? r.produit : (r.miel || 'miel')}${r.poids_kg ? ' ' + r.poids_kg + ' kg' : ''}${r.nb_hausses ? ' (' + r.nb_hausses + ' h.)' : ''}`]) },
       { k: 'poids_kg', label: 'Poids extrait (kg)', type: 'number', step: '0.1' },
       { k: 'humidite', label: 'Humidité (%)', type: 'number', step: '0.1', help: 'Idéalement ≤ 18 %' },
       { k: 'date_mise_en_pot', label: 'Mise en pot', type: 'date' },
       { k: 'pots_250', label: 'Pots 250 g', type: 'number', step: '1' },
       { k: 'pots_500', label: 'Pots 500 g', type: 'number', step: '1' },
       { k: 'pots_1000', label: 'Pots 1 kg', type: 'number', step: '1' },
-      { k: 'ddm', label: 'DDM (à consommer de préférence avant)', type: 'date' },
+      { k: 'emballage', label: 'Type d’emballage', placeholder: 'pots verre, seau 1 kg, sachet…' },
+      { k: 'autre_conditionnement', label: 'Autre conditionnement', placeholder: 'ex. 20 sachets pollen 250 g, 30 kg en fût' },
+      { k: 'ddm', label: 'DDM / DLUO', type: 'date' },
       { k: 'notes', label: 'Notes', type: 'textarea' },
     ];
   },
@@ -239,7 +247,7 @@ const edit = {
       onDelete: id && (() => S.remove(id)) });
   },
   recolte(id, preset = {}) {
-    const v = id ? S.get(id) : { date: today(), ...preset };
+    const v = id ? S.get(id) : { date: today(), produit: 'Miel', contenant: 'Hausses', ...preset };
     openForm({ title: id ? 'Modifier la récolte' : 'Récolte (hausses)', fields: F.recolte(), values: v,
       onSave: d => { S.save('recolte', d, id); toast('Récolte enregistrée'); },
       onDelete: id && (() => S.remove(id)) });
@@ -247,7 +255,7 @@ const edit = {
   lot(id) {
     const year = new Date().getFullYear();
     const n = S.all('lot').filter(l => String(l.numero).startsWith(year + '-')).length + 1;
-    const v = id ? { ...S.get(id) } : { numero: `${year}-${String(n).padStart(3, '0')}`, date_extraction: today(), ddm: addDays(today(), 730) };
+    const v = id ? { ...S.get(id) } : { numero: `${year}-${String(n).padStart(3, '0')}`, produit: 'Miel', emballage: 'Pots verre', date_extraction: today(), ddm: addDays(today(), 730) };
     v.recoltes = S.all('recolte').filter(r => id && r.lot_id === id).map(r => r.id);
     const fields = F.lot(id);
     openForm({ title: id ? 'Modifier le lot' : 'Nouveau lot (extraction)', fields, values: v,
@@ -255,6 +263,7 @@ const edit = {
         const sel = new Set(d.recoltes || []);
         delete d.recoltes;
         if (!d.miel && sel.size) d.miel = S.get([...sel][0])?.miel || '';
+        if (!d.produit && sel.size) d.produit = S.get([...sel][0])?.produit || '';
         const nid = S.save('lot', d, id);
         for (const r of S.all('recolte')) {
           if (sel.has(r.id) && r.lot_id !== nid) S.patch(r.id, { lot_id: nid });
@@ -508,7 +517,7 @@ const views = {
     ${sansLot.length ? `<section class="card"><header><h2>Récoltes pas encore extraites</h2></header>${recoltesTable(sansLot)}</section>` : ''}
     <section class="card"><header><h2>Lots et stock</h2></header>
     ${lots.length ? `<table class="tbl"><thead><tr><th>Lot</th><th>Miel</th><th>Extraction</th><th class="r">Kg</th><th class="r">Hum.</th><th class="r">Stock 250/500/1kg</th></tr></thead><tbody>
-      ${lots.map(l => { const s = stockLot(l); return `<tr><td><a href="#/lot/${l.id}"><b>${esc(l.numero)}</b></a></td><td>${esc(l.miel || '')}</td><td>${fmtDate(l.date_extraction)}</td><td class="r">${esc(l.poids_kg ?? '')}</td><td class="r ${num(l.humidite) > 18 ? 'warn-text' : ''}">${l.humidite ? esc(l.humidite) + ' %' : ''}</td><td class="r">${s['250']} / ${s['500']} / ${s['1000']}</td></tr>`; }).join('')}
+      ${lots.map(l => { const s = stockLot(l); return `<tr><td><a href="#/lot/${l.id}"><b>${esc(l.numero)}</b></a></td><td>${esc(l.produit && l.produit !== 'Miel' ? l.produit : (l.miel || ''))}</td><td>${fmtDate(l.date_extraction)}</td><td class="r">${esc(l.poids_kg ?? '')}</td><td class="r ${num(l.humidite) > 18 ? 'warn-text' : ''}">${l.humidite ? esc(l.humidite) + ' %' : ''}</td><td class="r">${s['250']} / ${s['500']} / ${s['1000']}</td></tr>`; }).join('')}
     </tbody></table>` : empty('Aucun lot. Un lot regroupe une extraction et sert à la traçabilité (n° sur les étiquettes).')}</section>
     <section class="card"><header><h2>Dernières sorties</h2></header>${sortiesTable(sorties)}</section>
     <section class="card"><header><h2>Hygiène</h2></header>${hygieneTable(hyg)}</section>`;
@@ -558,15 +567,25 @@ const views = {
       <div class="quick">${['ruche', 'visite', 'traitement', 'mouvement', 'recolte', 'lot', 'sortie', 'hygiene', 'tache'].map(k => btn(k, 'csv:' + k)).join('')}</div>
       <p class="hint">Ouvrables dans Excel, LibreOffice ou Google Sheets. Toutes années confondues.</p></section>
     <article class="register">
-      <h1 class="printonly">Rucher des Baous — registres ${esc(y)}</h1>
+      <h1 class="printonly">Registres ${esc(y)} — ${esc(profil().exploitation || 'Rucher des Baous')}</h1>
+      <section class="card identite"><h2>Identification de l’exploitation</h2>
+        ${(() => { const pf = profil(); return Object.keys(pf).length > 1 ? `<p><b>${esc([pf.prenom, pf.nom].filter(Boolean).join(' '))}</b>${pf.exploitation ? ' — ' + esc(pf.exploitation) : ''}<br>${esc(pf.adresse || '')}<br>N° NAPI : <b>${esc(pf.napi || '—')}</b> · SIRET : <b>${esc(pf.siret || '—')}</b></p>` : `<p class="empty noprint">À compléter dans <a href="#/reglages">Réglages</a> (nom, adresse, NAPI, SIRET).</p>`; })()}
+        <p class="hint">Registres à conserver au moins 5 ans.</p></section>
       <section class="card"><h2>1. Registre d’élevage — ruchers et cheptel</h2>
         <table class="tbl"><thead><tr><th>Rucher</th><th>Commune / emplacement</th><th class="r">Colonies actives</th></tr></thead><tbody>
         ${ruchers().map(r => `<tr><td>${esc(r.nom)}</td><td>${esc([r.commune, r.emplacement].filter(Boolean).join(' · '))}</td><td class="r">${ruches(r.id).filter(ACTIVE).length}</td></tr>`).join('')}
         </tbody></table></section>
       <section class="card"><h2>2. Traitements et interventions sanitaires</h2>${traitementsTable(traits, true)}</section>
       <section class="card"><h2>3. Mouvements de colonies</h2>${mouvementsTable(mvts)}</section>
-      <section class="card"><h2>4. Récoltes</h2>${recoltesTable(recs)}</section>
-      <section class="card"><h2>5. Miellerie — lots</h2>
+      <section class="card"><h2>4. Cahier de miellerie — Récolte</h2>
+        ${recs.length ? `<table class="tbl"><thead><tr><th>Date de récolte</th><th>Produit</th><th>Zone de récolte</th><th class="r">Quantité (kg)</th><th>Conditionnement utilisé</th><th>Lot</th></tr></thead><tbody>
+        ${recs.map(r => { const ru = S.get(r.rucher_id); return `<tr><td>${fmtDate(r.date)}</td><td>${esc(r.produit || 'Miel')}${r.miel ? ' — ' + esc(r.miel) : ''}</td><td>${esc(ru ? [ru.nom, ru.commune].filter(Boolean).join(', ') : '')}</td><td class="r">${esc(r.poids_kg ?? '')}</td><td>${esc(r.contenant || (r.nb_hausses ? r.nb_hausses + ' hausses' : ''))}</td><td>${esc(S.get(r.lot_id)?.numero || '')}</td></tr>`; }).join('')}
+        </tbody></table>` : empty('Aucune récolte.')}</section>
+      <section class="card"><h2>5. Cahier de miellerie — Conditionnement</h2>
+        ${lots.filter(l => l.date_mise_en_pot).length ? `<table class="tbl"><thead><tr><th>Date</th><th>N° lot</th><th>Produit</th><th>Quantité</th><th>Type d’emballage</th><th>DDM / DLUO</th></tr></thead><tbody>
+        ${lots.filter(l => l.date_mise_en_pot).map(l => { const q = [num(l.pots_250) && num(l.pots_250) + ' × 250 g', num(l.pots_500) && num(l.pots_500) + ' × 500 g', num(l.pots_1000) && num(l.pots_1000) + ' × 1 kg', l.autre_conditionnement].filter(Boolean).join(', '); return `<tr><td>${fmtDate(l.date_mise_en_pot)}</td><td>${esc(l.numero)}</td><td>${esc(l.produit || 'Miel')}${l.miel ? ' — ' + esc(l.miel) : ''}</td><td>${esc(q)}</td><td>${esc(l.emballage || '')}</td><td>${fmtDate(l.ddm)}</td></tr>`; }).join('')}
+        </tbody></table>` : empty('Aucune mise en pot.')}</section>
+      <section class="card"><h2>5 bis. Lots — extraction et origine</h2>
         ${lots.length ? `<table class="tbl"><thead><tr><th>Lot</th><th>Miel</th><th>Ruchers d’origine</th><th>Extraction</th><th class="r">Kg</th><th class="r">Hum.</th><th>Mise en pot</th><th>Pots 250/500/1kg</th><th>DDM</th></tr></thead><tbody>
         ${lots.map(l => { const o = [...new Set(S.all('recolte').filter(r => r.lot_id === l.id).map(r => nomRucher(r.rucher_id)))].join(', '); return `<tr><td>${esc(l.numero)}</td><td>${esc(l.miel || '')}</td><td>${esc(o)}</td><td>${fmtDate(l.date_extraction)}</td><td class="r">${esc(l.poids_kg ?? '')}</td><td class="r">${l.humidite ? esc(l.humidite) + ' %' : ''}</td><td>${fmtDate(l.date_mise_en_pot)}</td><td>${num(l.pots_250)} / ${num(l.pots_500)} / ${num(l.pots_1000)}</td><td>${fmtDate(l.ddm)}</td></tr>`; }).join('')}
         </tbody></table>` : empty('Aucun lot.')}</section>
@@ -593,6 +612,8 @@ const views = {
         <div class="field wide"><button class="btn primary" type="submit">Se connecter</button></div>
       </form>`) : '<p class="hint">Sans configuration, les données restent sur cet appareil. Voir le fichier README du dépôt pour créer la base (gratuit, 10 minutes).</p>'}
     </section>
+    <section class="card"><header><h2>Mon exploitation</h2>${btn('Modifier', 'profil')}</header>
+      ${(() => { const pf = profil(); return Object.keys(pf).length > 1 ? `<p>${esc([pf.prenom, pf.nom].filter(Boolean).join(' '))}${pf.exploitation ? ' — ' + esc(pf.exploitation) : ''}<br>${esc(pf.adresse || '')}<br>NAPI : ${esc(pf.napi || '—')} · SIRET : ${esc(pf.siret || '—')}</p>` : '<p class="empty">Nom, adresse, NAPI et SIRET : imprimés en tête des registres.</p>'; })()}</section>
     <section class="card"><header><h2>Sauvegarde</h2></header>
       <p>${btn('⬇️ Télécharger une sauvegarde', 'backup', 'primary')} <label class="btn">⬆️ Restaurer<input type="file" id="restore" accept="application/json" hidden></label></p>
       <p class="hint">Conseillé une fois par mois, même avec la synchro. La restauration fusionne : elle n’efface rien.</p></section>
@@ -619,8 +640,8 @@ function mouvementsTable(list) {
 }
 function recoltesTable(list) {
   if (!list.length) return empty('Aucune récolte.');
-  return `<table class="tbl"><thead><tr><th>Date</th><th>Rucher</th><th>Miel</th><th class="r">Hausses</th><th class="r">Kg est.</th><th>Lot</th></tr></thead><tbody>
-  ${list.map(r => `<tr data-act="recolte:${r.id}" class="clickable"><td>${fmtDate(r.date)}</td><td>${esc(nomRucher(r.rucher_id))}</td><td>${esc(r.miel || '')}</td><td class="r">${esc(r.nb_hausses ?? '')}</td><td class="r">${esc(r.poids_kg ?? '')}</td><td>${r.lot_id ? esc(S.get(r.lot_id)?.numero || '') : '<span class="tag">à extraire</span>'}</td></tr>`).join('')}</tbody></table>`;
+  return `<table class="tbl"><thead><tr><th>Date</th><th>Rucher</th><th>Produit</th><th class="r">Hausses</th><th class="r">Kg</th><th>Lot</th></tr></thead><tbody>
+  ${list.map(r => `<tr data-act="recolte:${r.id}" class="clickable"><td>${fmtDate(r.date)}</td><td>${esc(nomRucher(r.rucher_id))}</td><td>${esc(r.produit && r.produit !== 'Miel' ? r.produit : (r.miel || ''))}</td><td class="r">${esc(r.nb_hausses ?? '')}</td><td class="r">${esc(r.poids_kg ?? '')}</td><td>${r.lot_id ? esc(S.get(r.lot_id)?.numero || '') : '<span class="tag">à extraire</span>'}</td></tr>`).join('')}</tbody></table>`;
 }
 function sortiesTable(list) {
   if (!list.length) return empty('Aucune sortie.');
@@ -679,6 +700,12 @@ const actions = {
   tache: (id) => edit.tache(id),
   tacheRucher: (rid) => edit.tache(null, { rucher_id: rid }),
   tacheRuche: (hid) => edit.tache(null, { rucher_id: S.get(hid)?.rucher_id, ruche_id: hid }),
+  profil: () => openForm({ title: 'Mon exploitation', values: profil(), fields: [
+    { k: 'prenom', label: 'Prénom' }, { k: 'nom', label: 'Nom' },
+    { k: 'exploitation', label: 'Nom de l’exploitation', wide: true },
+    { k: 'adresse', label: 'Adresse de l’exploitation', type: 'textarea' },
+    { k: 'napi', label: 'N° NAPI' }, { k: 'siret', label: 'N° SIRET' },
+  ], onSave: d => { S.save('profil', d, PROFIL_ID); } }),
   print: () => window.print(),
   csv: (k) => csvExport(k),
   backup: () => download(`sauvegarde-rucher-${today()}.json`, S.exportAll(), 'application/json'),

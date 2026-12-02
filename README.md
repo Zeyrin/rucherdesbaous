@@ -12,7 +12,7 @@ Elle s'utilise sur téléphone (au rucher, même sans réseau) et sur ordinateur
 | **Ruchers** | Liste des ruchers. Dans un rucher : grille des ruches (une case par ruche), **visite ruche par ruche** avec le bouton « Suivante → », visite globale, traitement, récolte. Ajout de ruches en série (ex. de 1 à 40). Mouvements de colonies : achat, vente, essaim, division, transhumance, mortalité |
 | **Agenda** | Tâches en retard, à venir (par mois) et faites. Rappels créés automatiquement : date « à revoir » d'une visite, fin d'un traitement |
 | **Miellerie** | Récoltes pas encore extraites, **lots** (numérotés 2026-001, 2026-002…), humidité, mise en pot, DDM, stock par format, sorties (ventes, marchés, dons), cahier d'hygiène |
-| **Registres** | Registre d'élevage et cahier de miellerie par année, **imprimable / PDF**, et exports CSV pour Excel |
+| **Registres** | Registre d'élevage et cahier de miellerie par année, **imprimable / PDF**, et exports CSV pour Excel. L'en-tête reprend l'identification de l'exploitation (nom, adresse, NAPI, SIRET). Le cahier de miellerie suit le modèle courant : tableau **Récolte** (date, produit, zone, quantité, conditionnement utilisé) et tableau **Conditionnement** (date, n° de lot, quantité, type d'emballage, DDM/DLUO). Miel et autres produits de la ruche (pollen, propolis, cire…). À conserver au moins 5 ans |
 | **Réglages** | Synchronisation, sauvegarde et restauration |
 
 Quelques automatismes :
