@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Rucher des Baous — Suivi</title>
+  <meta name="theme-color" content="#e0a526">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar noprint">
+    <a href="#/" class="brand"><img src="icons/icon.svg" alt="" width="28" height="28"> Rucher des Baous</a>
+    <a href="#/reglages" class="settings" aria-label="Réglages"><span id="sync-badge" class="sync-badge">○</span> ⚙️</a>
+  </header>
+  <nav class="noprint">
+    <a href="#/"><span>🏠</span>Accueil</a>
+    <a href="#/ruchers"><span>🐝</span>Ruchers</a>
+    <a href="#/agenda"><span>📅</span>Agenda</a>
+    <a href="#/miellerie"><span>🍯</span>Miellerie</a>
+    <a href="#/registre"><span>📒</span>Registres</a>
+  </nav>
+  <main id="view"></main>
+  <dialog id="modal"></dialog>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
